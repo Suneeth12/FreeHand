@@ -297,7 +297,8 @@ def test_sock_call_wraps_socket_and_decode_errors_as_mcp_error():
                 def reply_once(server=srv, payload=reply_bytes):
                     conn, _ = server.accept()
                     with conn:
-                        conn.recv(1024)
+                        while conn.recv(1024):
+                            pass
                         if payload:
                             conn.sendall(payload)
 

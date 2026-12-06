@@ -6,6 +6,11 @@ All notable changes to Freehand are recorded here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- Persistent MCP servers report socket timeouts and invalid proxy replies as single-line errors instead of Python
+  tracebacks, apply caller timeouts on daemon requests, and fail immediately on subsequent calls after a server
+  closes standard output (#182).
+
 ## [0.1.4] - 2026-12-08
 
 ### Added

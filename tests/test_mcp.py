@@ -5,9 +5,11 @@ import io
 import json
 import socket
 import sys
+import tempfile
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 
 import pytest
 
@@ -268,41 +270,41 @@ def test_persistent_server_timeout_and_closed_stdout_report_mcp_error(tmp_path, 
                     pass
 
 
-def test_sock_call_wraps_socket_and_decode_errors_as_mcp_error(tmp_path):
+def test_sock_call_wraps_socket_and_decode_errors_as_mcp_error():
     if not hasattr(socket, "AF_UNIX"):
         pytest.skip("Unix sockets required")
 
-    missing = tmp_path / "missing.sock"
-    with pytest.raises(mcp.McpError):
-        mcp._sock_call(missing, {"op": "ping"}, timeout=0.5)
-    with pytest.raises(mcp.McpError, match="no answer from the server in 0 seconds"):
-        mcp._sock_call(missing, {"op": "ping"}, timeout=0)
-    for bad_timeout in (-1.0, float("nan"), float("inf"), True):
-        with pytest.raises(mcp.McpError, match="positive finite"):
-            mcp._sock_call(missing, {"op": "ping"}, timeout=bad_timeout)
+    short_tmp = "/tmp" if Path("/tmp").is_dir() else None
+    with tempfile.TemporaryDirectory(prefix="fh", dir=short_tmp) as raw_dir:
+        sock_dir = Path(raw_dir)
+        missing = sock_dir / "missing.sock"
+        with pytest.raises(mcp.McpError):
+            mcp._sock_call(missing, {"op": "ping"}, timeout=0.5)
+        for bad_timeout in (0, -1.0, float("nan"), float("inf"), True, False):
+            with pytest.raises(mcp.McpError, match="positive finite"):
+                mcp._sock_call(missing, {"op": "ping"}, timeout=bad_timeout)
 
-    for idx, reply_bytes, pattern in (
-        (0, b"", "closed without answering"),
-        (1, b"not-json\n", "invalid reply"),
-        (2, b"[]\n", "invalid reply"),
-    ):
-        bad_sock = tmp_path / f"bad-{idx}.sock"
-        srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        srv.bind(str(bad_sock))
-        srv.listen(1)
+        for idx, reply_bytes, pattern in (
+            (0, b"", "closed without answering"),
+            (1, b"not-json\n", "invalid reply"),
+            (2, b"[]\n", "invalid reply"),
+        ):
+            bad_sock = sock_dir / f"bad-{idx}.sock"
+            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as srv:
+                srv.bind(str(bad_sock))
+                srv.listen(1)
 
-        def reply_once(server=srv, payload=reply_bytes):
-            conn, _ = server.accept()
-            with conn:
-                conn.recv(1024)
-                if payload:
-                    conn.sendall(payload)
+                def reply_once(server=srv, payload=reply_bytes):
+                    conn, _ = server.accept()
+                    with conn:
+                        conn.recv(1024)
+                        if payload:
+                            conn.sendall(payload)
 
-        t = threading.Thread(target=reply_once, daemon=True)
-        t.start()
-        try:
-            with pytest.raises(mcp.McpError, match=pattern):
-                mcp._sock_call(bad_sock, {"op": "ping"}, timeout=1.0)
-        finally:
-            t.join(2)
-            srv.close()
+                t = threading.Thread(target=reply_once, daemon=True)
+                t.start()
+                try:
+                    with pytest.raises(mcp.McpError, match=pattern):
+                        mcp._sock_call(bad_sock, {"op": "ping"}, timeout=1.0)
+                finally:
+                    t.join(2)

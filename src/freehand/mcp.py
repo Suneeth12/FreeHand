@@ -288,9 +288,7 @@ def _socket_path(name: str, spec: dict[str, Any]) -> Path:
 
 def _sock_call(sock_path: Path, payload: dict[str, Any], timeout: float) -> dict[str, Any]:
     if isinstance(timeout, bool) or not (0 < timeout < float("inf")):
-        msg = (f"no answer from the server in {timeout:g} seconds" if timeout == 0 and not isinstance(timeout, bool)
-               else "timeout must be a positive finite number")
-        raise McpError(msg)
+        raise McpError("timeout must be a positive finite number")
     body = (json.dumps(payload, ensure_ascii=False) + "\n").encode("utf-8")
     buf = bytearray()
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:

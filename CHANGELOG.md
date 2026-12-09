@@ -12,8 +12,8 @@ All notable changes to Freehand are recorded here. The format follows
   selection now includes the character the drag ends on, and the highlight covers only the text that is copied
   (#217).
 - Persistent MCP servers report socket timeouts and invalid proxy replies as single-line errors instead of Python
-  tracebacks, apply caller timeouts on daemon requests, and fail immediately on subsequent calls after a server
-  closes standard output (#182).
+  tracebacks, apply caller timeouts on daemon requests, and no longer wait out the timeout on calls after a
+  server closes standard output (#182).
 
 ## [0.1.4] - 2026-12-08
 

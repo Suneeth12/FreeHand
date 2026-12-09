@@ -7,7 +7,6 @@ import socket
 import sys
 import tempfile
 import threading
-import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -257,10 +256,9 @@ def test_persistent_server_timeout_and_closed_stdout_report_mcp_error(tmp_path, 
         assert "echo" in capsys.readouterr().out
         assert cli.main(["mcp", "tools", "closes", "--timeout", "2"]) == 1
         assert "closes: the server closed its output before replying" in capsys.readouterr().err
-        started = time.monotonic()
-        assert cli.main(["mcp", "tools", "closes", "--timeout", "2"]) == 1
-        assert "closes: the server closed its output before replying" in capsys.readouterr().err
-        assert time.monotonic() - started < 1.0
+        # The proxy exits once its server is unusable (#153), so the next call starts a fresh server.
+        assert cli.main(["mcp", "tools", "closes", "--timeout", "5"]) == 0
+        assert "echo" in capsys.readouterr().out
     finally:
         for sock in socks:
             if sock.exists():
